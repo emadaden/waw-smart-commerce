@@ -1,0 +1,56 @@
+name: Import WAW v2.3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find WAW ZIP
+        id: zip
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name "*.zip" | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No ZIP file found"
+            exit 1
+          fi
+          echo "zip=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Extract v2.3
+        run: |
+          mkdir -p /tmp/waw-v23
+          unzip -q "${{ steps.zip.outputs.zip }}" -d /tmp/waw-v23
+
+          ROOT=$(find /tmp/waw-v23 -name package.json -type f | head -n 1 | xargs dirname)
+
+          if [ -z "$ROOT" ]; then
+            echo "package.json not found in ZIP"
+            exit 1
+          fi
+
+          echo "Project root: $ROOT"
+
+          find . -mindepth 1 -maxdepth 1 \
+            ! -name ".git" \
+            ! -name ".github" \
+            -exec rm -rf {} +
+
+          cp -a "$ROOT"/. .
+
+          rm -f "${{ steps.zip.outputs.zip }}"
+
+      - name: Commit v2.3
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Import WAW Smart Commerce v2.3"
+          git push
